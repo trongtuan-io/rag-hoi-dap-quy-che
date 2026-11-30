@@ -78,14 +78,25 @@ Hai câu diễn đạt lại là chỗ khác biệt rõ nhất: TF-IDF khớp th
 
 Ngưỡng cũng phải chốt lại theo loại vector: điểm embedding của câu thật nằm ở 0.575–0.814, câu bẫy 0.412 → ngưỡng **0.49** (giữa khoảng an toàn), khác hẳn 0.20 của TF-IDF. App Streamlit đã có nút chọn TF-IDF / Embedding, ngưỡng mặc định tự đổi theo cách chọn.
 
+## Tuần 2 — nạp tài liệu thật PDF/Word (30/11/2026)
+
+`doc_van_ban()` trong `mini_rag.py` đọc tài liệu theo đuôi file: `.txt` đọc thẳng, `.pdf` qua `pypdf`, `.docx` qua `python-docx` — phần cắt đoạn và mọi bước sau không đổi. Repo có sẵn 3 file mẫu cùng một nội dung quy chế ở 3 định dạng để đối chiếu. Kết quả chạy thật:
+
+| Định dạng | Số đoạn | Ghi chú |
+|---|---|---|
+| .txt | 8 | Chuẩn gốc |
+| .docx | 8 | Khớp hệt bản .txt (Word giữ cấu trúc đoạn văn), điểm số từng câu không đổi |
+| .pdf | 4 | PDF trích chữ theo trang, mất dấu ngắt đoạn nên các đoạn gộp lại rồi bị cắt theo ký tự (600, chồng lấn 80) |
+
+Hỏi đáp trên PDF vẫn đúng: câu tín chỉ → Đoạn 1 (0.588), câu bẫy → từ chối (0.088). App Streamlit đã nhận tải cả 3 định dạng. Giới hạn thật của PDF: chỉ lấy được lớp chữ có sẵn — PDF scan dạng ảnh phải qua OCR, chưa làm.
+
 ## Giới hạn đã biết (đúng như lộ trình dự báo)
 
 - Bản TF-IDF khớp theo **từ**, không hiểu nghĩa — đã có bản embedding ở buổi 2 để thay thế khi cần hiểu nghĩa (đổi lại: phải tải model ~470 MB và điểm số không dùng chung ngưỡng với TF-IDF).
 - "Trả lời" hiện trích nguyên đoạn thắng, chưa phải câu trả lời diễn đạt lại — việc của LLM ở tuần 3.
-- Tài liệu đang là file .txt mẫu; tài liệu thật (PDF/Word quy chế) cần bộ nạp riêng ở tuần 2.
+- PDF scan (ảnh chụp) chưa đọc được vì chưa có OCR.
 
 ## Việc tiếp theo
 
-1. **Tuần 2:** bộ nạp tài liệu thật (PDF/Word quy chế) thay cho file .txt mẫu.
-2. **Tuần 3:** thay bước trích đoạn bằng LLM sinh câu trả lời có dẫn nguồn.
-3. Thử thách tự kiểm: thêm 1 đoạn quy chế mới vào `tai_lieu_mau.txt` và 1 câu bẫy mới, chạy lại `danh_gia.py` — hệ thống còn đúng hành vi không?
+1. **Tuần 3:** thay bước trích đoạn bằng LLM sinh câu trả lời có dẫn nguồn.
+2. Thử thách tự kiểm: thêm 1 đoạn quy chế mới vào `tai_lieu_mau.txt` và 1 câu bẫy mới, chạy lại `danh_gia.py` — hệ thống còn đúng hành vi không?

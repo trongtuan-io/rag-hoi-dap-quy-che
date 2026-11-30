@@ -41,10 +41,27 @@ def cat_doan(text, kich_thuoc_toi_da=600, chong_lan=80):
     return cac_doan
 
 
-def nap_tai_lieu(duong_dan):
-    """Đọc file .txt, cắt đoạn, gắn metadata cho từng đoạn."""
+def doc_van_ban(duong_dan):
+    """Đọc file tài liệu thành văn bản thô, hỗ trợ .txt / .pdf / .docx.
+
+    PDF chỉ lấy được lớp chữ có sẵn trong file — PDF dạng scan (ảnh chụp) thì
+    phải qua OCR, ngoài phạm vi buổi này. Word đọc theo từng đoạn văn.
+    """
+    duoi = duong_dan.rsplit(".", 1)[-1].lower()
+    if duoi == "pdf":
+        from pypdf import PdfReader
+        reader = PdfReader(duong_dan)
+        return "\n\n".join((trang.extract_text() or "") for trang in reader.pages)
+    if duoi == "docx":
+        from docx import Document
+        return "\n\n".join(p.text for p in Document(duong_dan).paragraphs)
     with open(duong_dan, encoding="utf-8") as f:
-        text = f.read()
+        return f.read()
+
+
+def nap_tai_lieu(duong_dan):
+    """Đọc tài liệu, cắt đoạn, gắn metadata cho từng đoạn."""
+    text = doc_van_ban(duong_dan)
     return [
         {"van_ban": doan, "nguon": duong_dan, "so_doan": i + 1}
         for i, doan in enumerate(cat_doan(text))

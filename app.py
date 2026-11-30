@@ -13,11 +13,12 @@ hiển thị print() của bản console bằng giao diện web:
   - Trả lời kèm nguồn (số đoạn + điểm cosine), điểm dưới ngưỡng -> từ chối.
 """
 
+import tempfile
 from pathlib import Path
 
 import streamlit as st
 
-from mini_rag import cat_doan, KhoVectorTFIDF, KhoVectorEmbedding
+from mini_rag import cat_doan, doc_van_ban, KhoVectorTFIDF, KhoVectorEmbedding
 
 THU_MUC = Path(__file__).parent
 FILE_MAU = THU_MUC / "tai_lieu_mau.txt"
@@ -68,7 +69,7 @@ with st.sidebar:
     st.header("Tài liệu")
     nguon = st.radio(
         "Nguồn văn bản",
-        ["File mẫu (tai_lieu_mau.txt)", "Tải file .txt lên", "Dán văn bản"],
+        ["File mẫu (tai_lieu_mau.txt)", "Tải file lên", "Dán văn bản"],
     )
     van_ban = ""
     ten_nguon = ""
@@ -76,9 +77,15 @@ with st.sidebar:
         van_ban = FILE_MAU.read_text(encoding="utf-8")
         ten_nguon = FILE_MAU.name
     elif nguon.startswith("Tải file"):
-        tep = st.file_uploader("Chọn file .txt", type=["txt"])
+        tep = st.file_uploader("Chọn file tài liệu (.txt / .pdf / .docx)", type=["txt", "pdf", "docx"])
         if tep is not None:
-            van_ban = tep.getvalue().decode("utf-8", errors="ignore")
+            # doc_van_ban đọc theo đường dẫn nên ghi tạm file tải lên ra đĩa rồi đọc.
+            with tempfile.NamedTemporaryFile(
+                delete=False, suffix="." + tep.name.rsplit(".", 1)[-1].lower()
+            ) as f:
+                f.write(tep.getvalue())
+                duong_dan_tam = f.name
+            van_ban = doc_van_ban(duong_dan_tam)
             ten_nguon = tep.name
     else:
         van_ban = st.text_area("Dán nội dung tài liệu vào đây", height=220)
@@ -110,7 +117,7 @@ with st.sidebar:
         chong_lan = st.slider("Chồng lấn giữa hai đoạn (ký tự)", 0, 300, 80, step=10)
 
 if not van_ban.strip():
-    st.info("Chưa có tài liệu. Hãy tải file .txt lên hoặc dán văn bản ở thanh bên trái.")
+    st.info("Chưa có tài liệu. Hãy tải file tài liệu lên hoặc dán văn bản ở thanh bên trái.")
     st.stop()
 
 try:
