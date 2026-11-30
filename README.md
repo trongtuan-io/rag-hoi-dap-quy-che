@@ -4,10 +4,26 @@ Bộ khung xương của dự án "Trợ lý hỏi đáp quy chế và tài li�
 
 ## Chạy thử
 
+Bản console:
+
 ```bash
-cd mini-rag-buoi1
 python3 mini_rag.py
 ```
+
+## App web (Streamlit)
+
+`app.py` là giao diện web bọc quanh đúng pipeline của `mini_rag.py` (import thẳng `cat_doan` + `KhoVectorTFIDF`, không viết lại thuật toán):
+
+- Chọn nguồn tài liệu: file mẫu / tải file `.txt` lên / dán văn bản.
+- Trượt chỉnh **ngưỡng từ chối** và **top-k** ngay trên giao diện để thí nghiệm bài học về ngưỡng.
+- Trả lời kèm nguồn (số đoạn + điểm cosine), dưới ngưỡng thì từ chối; xem được chi tiết các đoạn gần nhất và toàn bộ đoạn đã cắt.
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+App mở ở `http://localhost:8501`.
 
 ## Sơ đồ pipeline ↔ code
 
@@ -43,13 +59,33 @@ Kho: 8 đoạn, từ điển 172 từ (từ `tai_lieu_mau.txt` — quy chế m�
 - Điểm của các câu hỏi thật đều ≥ 0.446, câu bẫy chỉ 0.150 → đặt ngưỡng **0.20** là khoảng giữa an toàn, cả 5 câu đều đúng hành vi.
 - Nguyên tắc: ngưỡng không đoán mò — chạy một bộ câu hỏi kiểm tra (có cả câu bẫy), nhìn phân bố điểm rồi mới chốt ngưỡng. Đây chính là hạt giống của phần đánh giá precision/recall ở buổi 5.
 
+## Buổi 2 — thay TF-IDF bằng embedding (30/11/2026)
+
+`KhoVectorEmbedding` dùng model `paraphrase-multilingual-MiniLM-L12-v2` (hỗ trợ tiếng Việt, chạy CPU, vector 384 chiều) và **cùng interface** với `KhoVectorTFIDF` nên khung truy xuất/trả lời không đổi. `danh_gia.py` chạy bộ kiểm tra 7 câu (4 câu gốc buổi 1 + 2 câu diễn đạt lại bằng lời khác hẳn + 1 câu bẫy) qua cả hai cách:
+
+| Câu hỏi | Đoạn đúng | TF-IDF | Embedding |
+|---|---|---|---|
+| Đăng ký tối đa bao nhiêu tín chỉ? | 1 | ✓ 0.753 | ✓ 0.814 |
+| Chưa đóng học phí thì bị sao? | 3 | ✓ 0.590 | ✓ 0.575 |
+| Trả sách quá hạn bị phạt thế nào? | 5 | ✓ 0.446 | ✓ 0.689 |
+| Phúc khảo nộp đơn trong bao lâu? | 8 | ✓ 0.518 | ✓ 0.788 |
+| Em nộp tiền học trễ hạn thì có sao không? (diễn đạt lại) | 3 | ✗ ra đoạn 6, 0.213 | ✓ 0.618 |
+| Muốn xin xem lại điểm thi thì phải làm đơn trong mấy ngày? (diễn đạt lại) | 8 | ✗ ra đoạn 4, 0.371 | ✓ 0.716 |
+| Thủ tục cấp bằng tốt nghiệp? (câu bẫy) | — | ✓ từ chối (0.150) | ✓ từ chối (0.412) |
+| **Tổng** | | **5/7** | **7/7** |
+
+Hai câu diễn đạt lại là chỗ khác biệt rõ nhất: TF-IDF khớp theo từ nên "nộp tiền học trễ hạn" bị kéo sang đoạn học bổng (chung chữ "học"), còn embedding hiểu nghĩa nên về đúng đoạn học phí.
+
+Ngưỡng cũng phải chốt lại theo loại vector: điểm embedding của câu thật nằm ở 0.575–0.814, câu bẫy 0.412 → ngưỡng **0.49** (giữa khoảng an toàn), khác hẳn 0.20 của TF-IDF. App Streamlit đã có nút chọn TF-IDF / Embedding, ngưỡng mặc định tự đổi theo cách chọn.
+
 ## Giới hạn đã biết (đúng như lộ trình dự báo)
 
-- TF-IDF khớp theo **từ**, không hiểu nghĩa: câu hỏi dùng từ đồng nghĩa hoàn toàn khác văn bản sẽ tìm kém. Khắc phục ở buổi 2/tuần 2 bằng embedding thật hỗ trợ tiếng Việt.
+- Bản TF-IDF khớp theo **từ**, không hiểu nghĩa — đã có bản embedding ở buổi 2 để thay thế khi cần hiểu nghĩa (đổi lại: phải tải model ~470 MB và điểm số không dùng chung ngưỡng với TF-IDF).
 - "Trả lời" hiện trích nguyên đoạn thắng, chưa phải câu trả lời diễn đạt lại — việc của LLM ở tuần 3.
 - Tài liệu đang là file .txt mẫu; tài liệu thật (PDF/Word quy chế) cần bộ nạp riêng ở tuần 2.
 
 ## Việc tiếp theo
 
-1. **Buổi 2:** thay `KhoVectorTFIDF` bằng mô hình embedding tiếng Việt, giữ nguyên khung — so sánh điểm/độ chính xác trước và sau.
-2. Thử thách tự kiểm: thêm 1 đoạn quy chế mới vào `tai_lieu_mau.txt` và 1 câu bẫy mới, chạy lại — hệ thống còn đúng hành vi không?
+1. **Tuần 2:** bộ nạp tài liệu thật (PDF/Word quy chế) thay cho file .txt mẫu.
+2. **Tuần 3:** thay bước trích đoạn bằng LLM sinh câu trả lời có dẫn nguồn.
+3. Thử thách tự kiểm: thêm 1 đoạn quy chế mới vào `tai_lieu_mau.txt` và 1 câu bẫy mới, chạy lại `danh_gia.py` — hệ thống còn đúng hành vi không?
