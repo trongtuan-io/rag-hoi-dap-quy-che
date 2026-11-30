@@ -103,13 +103,43 @@ class KhoVectorTFIDF:
 
 
 # ============================================================
+# BƯỚC 1b (BUỔI 2) — VECTOR HOÁ BẰNG EMBEDDING THẬT
+# ============================================================
+# Cùng interface với KhoVectorTFIDF (nhung / tim_top_k) nên bước 2 và 3 không
+# phải sửa gì — đây là lý do buổi 1 giữ khung thật sạch. Khác biệt nằm ở chỗ
+# vector do mô hình học sâu sinh ra: hai câu khác chữ nhưng cùng nghĩa vẫn nằm
+# gần nhau, TF-IDF đếm từ thì không làm được việc này.
+
+# Model này hỗ trợ tiếng Việt, nhẹ đủ chạy bằng CPU, vector 384 chiều.
+TEN_MODEL_EMBEDDING = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+
+
+class KhoVectorEmbedding:
+    def __init__(self, cac_doan_van_ban, ten_model=TEN_MODEL_EMBEDDING):
+        # Import ở đây để ai chỉ chạy bản TF-IDF thì không cần cài sentence-transformers.
+        from sentence_transformers import SentenceTransformer
+        self.model = SentenceTransformer(ten_model)
+        self.V = self.model.encode(cac_doan_van_ban, normalize_embeddings=True)
+
+    def nhung(self, text):
+        return self.model.encode([text], normalize_embeddings=True)[0]
+
+    def tim_top_k(self, cau_hoi, k=3):
+        # Vector đã chuẩn hoá về độ dài 1 nên cosine rút gọn thành tích vô hướng.
+        diem = self.V @ self.nhung(cau_hoi)
+        thu_tu = np.argsort(-diem)
+        return [(int(i), float(diem[i])) for i in thu_tu[:k]]
+
+
+# ============================================================
 # BƯỚC 3 — TRẢ LỜI KÈM NGUỒN / TỪ CHỐI
 # ============================================================
 
 class MiniRAG:
-    def __init__(self, duong_dan_tai_lieu, nguong_tu_choi=0.20):
+    def __init__(self, duong_dan_tai_lieu, nguong_tu_choi=0.20, dung_embedding=False):
         self.doan = nap_tai_lieu(duong_dan_tai_lieu)
-        self.kho = KhoVectorTFIDF([d["van_ban"] for d in self.doan])
+        van_ban = [d["van_ban"] for d in self.doan]
+        self.kho = KhoVectorEmbedding(van_ban) if dung_embedding else KhoVectorTFIDF(van_ban)
         self.nguong = nguong_tu_choi
 
     def hoi(self, cau_hoi, k=3):
