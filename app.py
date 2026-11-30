@@ -13,12 +13,20 @@ hiển thị print() của bản console bằng giao diện web:
   - Trả lời kèm nguồn (số đoạn + điểm cosine), điểm dưới ngưỡng -> từ chối.
 """
 
+import os
 import tempfile
 from pathlib import Path
 
 import streamlit as st
 
-from mini_rag import cat_doan, doc_van_ban, KhoVectorTFIDF, KhoVectorEmbedding
+from mini_rag import (
+    cat_doan,
+    doc_van_ban,
+    tao_prompt,
+    goi_gemini,
+    KhoVectorTFIDF,
+    KhoVectorEmbedding,
+)
 
 THU_MUC = Path(__file__).parent
 FILE_MAU = THU_MUC / "tai_lieu_mau.txt"
@@ -112,6 +120,19 @@ with st.sidebar:
              "(câu thật ≥ 0.575, câu bẫy 0.412) — số liệu từ danh_gia.py.",
     )
     top_k = st.slider("Số đoạn truy xuất (top-k)", min_value=1, max_value=5, value=3)
+    dung_llm = st.checkbox(
+        "Dùng LLM diễn đạt lại câu trả lời (Gemini)",
+        value=False,
+        help="Bật: câu trả lời được model viết lại từ các đoạn truy xuất được, kèm nguồn [Đoạn N]. "
+             "Câu dưới ngưỡng vẫn bị từ chối trước, không gọi model. Tắt: trích nguyên đoạn thắng như buổi 1.",
+    )
+    key_nhap = ""
+    if dung_llm:
+        key_nhap = st.text_input(
+            "GEMINI_API_KEY (để trống nếu đã đặt biến môi trường)",
+            type="password",
+            help="Key chỉ giữ trong phiên chạy app này, không lưu đi đâu.",
+        )
     with st.expander("Thông số cắt đoạn (nâng cao)"):
         kich_thuoc_doan = st.slider("Kích thước đoạn tối đa (ký tự)", 200, 1500, 600, step=50)
         chong_lan = st.slider("Chồng lấn giữa hai đoạn (ký tự)", 0, 300, 80, step=10)
@@ -157,12 +178,23 @@ with st.form("form_hoi", clear_on_submit=False):
 
 if da_gui and cau_hoi.strip():
     ket_qua, i_thang, diem_thang = tra_loi(cau_hoi.strip(), cac_doan, kho, top_k, nguong)
+    tra_loi_llm, loi_llm = None, None
+    if dung_llm and i_thang is not None:
+        if key_nhap:
+            os.environ["GEMINI_API_KEY"] = key_nhap
+        cac_doan_top = [(i + 1, cac_doan[i]) for i, _ in ket_qua]
+        try:
+            tra_loi_llm = goi_gemini(tao_prompt(cau_hoi.strip(), cac_doan_top))
+        except RuntimeError as e:
+            loi_llm = str(e)
     st.session_state.lich_su.insert(0, {
         "cau_hoi": cau_hoi.strip(),
         "ket_qua": ket_qua,
         "i_thang": i_thang,
         "diem_thang": diem_thang,
         "nguong": nguong,
+        "tra_loi_llm": tra_loi_llm,
+        "loi_llm": loi_llm,
     })
 
 for muc in st.session_state.lich_su:
@@ -175,8 +207,19 @@ for muc in st.session_state.lich_su:
             )
         else:
             i = muc["i_thang"]
-            st.success(f"**Trả lời** — nguồn: {ten_nguon}, **Đoạn {i + 1}** (điểm cosine {muc['diem_thang']:.3f}):")
-            st.write(cac_doan[i])
+            if muc.get("tra_loi_llm"):
+                st.markdown(
+                    f"**Trả lời** — LLM diễn đạt từ {ten_nguon}, đoạn thắng **Đoạn {i + 1}** "
+                    f"(điểm cosine {muc['diem_thang']:.3f}):"
+                )
+                st.write(muc["tra_loi_llm"])
+                with st.expander("Đoạn gốc trong tài liệu (để đối chiếu)"):
+                    st.write(cac_doan[i])
+            else:
+                st.success(f"**Trả lời** — nguồn: {ten_nguon}, **Đoạn {i + 1}** (điểm cosine {muc['diem_thang']:.3f}):")
+                st.write(cac_doan[i])
+            if muc.get("loi_llm"):
+                st.caption(f"Không gọi được LLM: {muc['loi_llm']} — đang hiển thị đoạn trích gốc.")
         with st.expander("Chi tiết truy xuất — các đoạn gần nhất"):
             for i, diem in muc["ket_qua"]:
                 st.markdown(f"- **Đoạn {i + 1}** — điểm {diem:.3f}")

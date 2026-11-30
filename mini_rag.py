@@ -173,6 +173,66 @@ class MiniRAG:
             print(f"     {d['van_ban']}")
         return ket_qua
 
+    def hoi_llm(self, cau_hoi, k=3, ham_llm=None):
+        """Bản tuần 3 của hoi(): câu trả lời do LLM diễn đạt lại từ top-k đoạn.
+
+        Trả về None nếu bị từ chối — và khi đó LLM KHÔNG hề được gọi (xem
+        tao_prompt/goi_gemini ở dưới). ham_llm cho phép thay hàm gọi model,
+        bản chạy thật mặc định là goi_gemini.
+        """
+        ket_qua = self.kho.tim_top_k(cau_hoi, k=k)
+        _, diem_tot_nhat = ket_qua[0]
+        if diem_tot_nhat < self.nguong:
+            return None
+        cac_doan_top = [(self.doan[i]["so_doan"], self.doan[i]["van_ban"]) for i, _ in ket_qua]
+        prompt = tao_prompt(cau_hoi, cac_doan_top)
+        return (ham_llm or goi_gemini)(prompt)
+
+
+# ============================================================
+# BƯỚC 3 (TUẦN 3) — LLM SINH CÂU TRẢ LỜI TỪ CÁC ĐOẠN TRUY XUẤT
+# ============================================================
+# Khác buổi 1: câu trả lời được diễn đạt lại bằng lời văn tự nhiên thay vì
+# trích nguyên đoạn thắng. Hai hàng rào chống model "bịa":
+#   1. Dưới ngưỡng thì từ chối TRƯỚC khi gọi LLM (trong hoi_llm) — câu ngoài
+#      tài liệu không bao giờ tới được model.
+#   2. Prompt chỉ cho dùng các đoạn được cấp, cấm kiến thức bên ngoài và bắt
+#      ghi nguồn [Đoạn N] ở cuối câu trả lời.
+
+# Nếu gọi model này bị lỗi 404 thì gần như chắc chắn key chưa từng dùng model
+# 2.5 (Google giới hạn key mới) — mở ListModels bằng chính key đó, lấy đúng
+# tên model nó trả về rồi sửa một dòng này.
+TEN_MODEL_LLM = "gemini-2.5-flash"
+
+
+def tao_prompt(cau_hoi, cac_doan_top):
+    """Ghép prompt từ câu hỏi + các đoạn truy xuất được (mỗi đoạn kèm số để dẫn nguồn)."""
+    nguon = "\n\n".join(f"[Đoạn {so}]\n{van_ban}" for so, van_ban in cac_doan_top)
+    return (
+        "Bạn là trợ lý hỏi đáp. Chỉ được dùng các đoạn tài liệu dưới đây để trả lời, "
+        "không dùng kiến thức bên ngoài, không suy đoán thêm. Trả lời ngắn gọn bằng "
+        "tiếng Việt và ghi nguồn ở cuối dạng [Đoạn N]. Nếu các đoạn không chứa thông "
+        f"tin để trả lời thì nói đúng một câu: \"Tài liệu không có thông tin này.\"\n\n"
+        f"TÀI LIỆU:\n{nguon}\n\nCÂU HỎI: {cau_hoi}\n\nTRẢ LỜI:"
+    )
+
+
+def goi_gemini(prompt, ten_model=TEN_MODEL_LLM):
+    """Gọi Gemini bằng key trong biến môi trường GEMINI_API_KEY (hoặc GOOGLE_API_KEY)."""
+    import os
+    key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    if not key:
+        raise RuntimeError(
+            "Chưa có API key: đặt biến môi trường GEMINI_API_KEY rồi chạy lại "
+            "(tạo key miễn phí ở Google AI Studio)."
+        )
+    try:
+        from google import genai
+    except ImportError:
+        raise RuntimeError("Chưa cài gói google-genai: pip install google-genai")
+    client = genai.Client(api_key=key)
+    return client.models.generate_content(model=ten_model, contents=prompt).text
+
 
 # ============================================================
 # CHẠY THỬ

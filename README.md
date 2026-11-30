@@ -90,13 +90,30 @@ Ngưỡng cũng phải chốt lại theo loại vector: điểm embedding của 
 
 Hỏi đáp trên PDF vẫn đúng: câu tín chỉ → Đoạn 1 (0.588), câu bẫy → từ chối (0.088). App Streamlit đã nhận tải cả 3 định dạng. Giới hạn thật của PDF: chỉ lấy được lớp chữ có sẵn — PDF scan dạng ảnh phải qua OCR, chưa làm.
 
+## Tuần 3 — LLM sinh câu trả lời có dẫn nguồn (30/11/2026)
+
+`MiniRAG.hoi_llm()` thay bước trích nguyên đoạn bằng LLM (Gemini, gói `google-genai`, key đọc từ biến môi trường `GEMINI_API_KEY`). Hai hàng rào chống bịa:
+
+1. **Từ chối trước khi gọi LLM** — điểm truy xuất dưới ngưỡng thì trả về `None` ngay, câu ngoài tài liệu không bao giờ tới được model.
+2. **Prompt ràng buộc** (`tao_prompt`) — chỉ được dùng các đoạn được cấp, cấm kiến thức bên ngoài, bắt ghi nguồn `[Đoạn N]`, và nếu đoạn không đủ thông tin thì phải nói "Tài liệu không có thông tin này."
+
+Đã kiểm chứng phần logic bằng LLM giả (không cần key): câu thật → LLM được gọi với prompt chứa đúng đoạn thắng + luật dẫn nguồn; câu bẫy → LLM không hề được gọi; thiếu key → báo lỗi rõ ràng kèm hướng dẫn. App Streamlit có tuỳ chọn bật LLM + ô nhập key (chỉ giữ trong phiên); gọi LLM lỗi thì tự quay về hiển thị đoạn trích gốc. Chạy live cần key Gemini mới tạo ở Google AI Studio:
+
+```bash
+export GEMINI_API_KEY="key_cua_ban"
+streamlit run app.py   # rồi tích "Dùng LLM diễn đạt lại câu trả lời"
+```
+
+Lưu ý đã rút từ bài PhoBot: nếu gọi `gemini-2.5-flash` bị 404 với key mới thì mở ListModels bằng chính key đó và sửa hằng `TEN_MODEL_LLM` theo đúng tên model trả về.
+
 ## Giới hạn đã biết (đúng như lộ trình dự báo)
 
 - Bản TF-IDF khớp theo **từ**, không hiểu nghĩa — đã có bản embedding ở buổi 2 để thay thế khi cần hiểu nghĩa (đổi lại: phải tải model ~470 MB và điểm số không dùng chung ngưỡng với TF-IDF).
-- "Trả lời" hiện trích nguyên đoạn thắng, chưa phải câu trả lời diễn đạt lại — việc của LLM ở tuần 3.
+- Chế độ LLM cần API key và mạng; chất lượng diễn đạt phụ thuộc model, còn đúng/sai vẫn do khâu truy xuất + ngưỡng quyết định.
 - PDF scan (ảnh chụp) chưa đọc được vì chưa có OCR.
 
 ## Việc tiếp theo
 
-1. **Tuần 3:** thay bước trích đoạn bằng LLM sinh câu trả lời có dẫn nguồn.
-2. Thử thách tự kiểm: thêm 1 đoạn quy chế mới vào `tai_lieu_mau.txt` và 1 câu bẫy mới, chạy lại `danh_gia.py` — hệ thống còn đúng hành vi không?
+1. **Đánh giá bài bản hơn (buổi 5):** mở rộng bộ câu kiểm tra, đo precision/recall của truy xuất và độ trung thực của câu trả lời LLM.
+2. Nạp thử tài liệu môn học thật thay cho file quy chế mẫu.
+3. Thử thách tự kiểm: thêm 1 đoạn quy chế mới vào `tai_lieu_mau.txt` và 1 câu bẫy mới, chạy lại `danh_gia.py` — hệ thống còn đúng hành vi không?

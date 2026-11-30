@@ -3,3 +3,4 @@ streamlit
 sentence-transformers
 pypdf
 python-docx
+google-genai
