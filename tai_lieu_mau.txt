@@ -1,0 +1,15 @@
+Sinh viên được đăng ký tối đa 24 tín chỉ trong mỗi học kỳ và tối thiểu 12 tín chỉ, trừ học kỳ cuối khóa. Sinh viên muốn đăng ký vượt mức tối đa phải có điểm trung bình tích lũy từ 3.0 trở lên và được cố vấn học tập duyệt.
+
+Điểm trung bình học kỳ đạt từ 2.0 trở lên thì sinh viên được xếp loại đạt. Sinh viên có điểm trung bình học kỳ dưới 1.0 sẽ bị cảnh báo học vụ; bị cảnh báo học vụ hai học kỳ liên tiếp sẽ bị xem xét buộc thôi học.
+
+Sinh viên chưa đóng học phí sẽ bị khóa chức năng đăng ký môn học trên hệ thống. Quá 30 ngày kể từ hạn đóng học phí mà chưa hoàn thành nghĩa vụ tài chính, sinh viên sẽ bị tạm dừng học cho đến khi đóng đủ.
+
+Thời gian thi cuối kỳ kéo dài trong hai tuần. Sinh viên vắng thi không có phép sẽ nhận điểm 0 cho môn học đó. Sinh viên muốn hoãn thi phải nộp đơn kèm minh chứng ít nhất 3 ngày trước ngày thi và được phòng đào tạo phê duyệt.
+
+Thư viện mở cửa từ 7 giờ sáng đến 21 giờ tối các ngày trong tuần. Sinh viên được mượn tối đa 5 cuốn sách trong thời hạn 14 ngày. Trả sách quá hạn sẽ bị phạt 2.000 đồng mỗi cuốn mỗi ngày và bị khóa quyền mượn cho đến khi trả xong.
+
+Học bổng khuyến khích học tập được xét mỗi học kỳ cho sinh viên có điểm trung bình học kỳ từ 3.2 trở lên, điểm rèn luyện từ 80 điểm trở lên và không có môn học nào dưới điểm C. Mức học bổng cao nhất bằng 100% học phí học kỳ đó.
+
+Sinh viên có nhu cầu ở ký túc xá phải đăng ký trong hai tuần đầu của năm học. Ưu tiên xét duyệt cho sinh viên thuộc diện chính sách, sinh viên có hoàn cảnh khó khăn và sinh viên ở xa trường trên 30 km.
+
+Sinh viên muốn phúc khảo bài thi phải nộp đơn tại phòng đào tạo trong vòng 7 ngày kể từ ngày công bố điểm. Kết quả phúc khảo được thông báo chậm nhất 10 ngày sau khi hết hạn nộp đơn và là kết quả cuối cùng.
