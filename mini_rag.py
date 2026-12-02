@@ -153,7 +153,7 @@ class KhoVectorEmbedding:
 # ============================================================
 
 class MiniRAG:
-    def __init__(self, duong_dan_tai_lieu, nguong_tu_choi=0.20, dung_embedding=False):
+    def __init__(self, duong_dan_tai_lieu, nguong_tu_choi=0.30, dung_embedding=False):
         self.doan = nap_tai_lieu(duong_dan_tai_lieu)
         van_ban = [d["van_ban"] for d in self.doan]
         self.kho = KhoVectorEmbedding(van_ban) if dung_embedding else KhoVectorTFIDF(van_ban)

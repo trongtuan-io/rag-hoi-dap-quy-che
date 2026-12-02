@@ -110,14 +110,14 @@ with st.sidebar:
     # Mỗi loại vector một ngưỡng mặc định riêng, tự đặt lại khi người dùng đổi cách.
     if st.session_state.get("cach_truoc") != cach:
         st.session_state["cach_truoc"] = cach
-        st.session_state["nguong"] = 0.20 if cach == "tfidf" else 0.49
+        st.session_state["nguong"] = 0.30 if cach == "tfidf" else 0.51
     nguong = st.slider(
         "Ngưỡng từ chối (cosine)",
         min_value=0.05, max_value=0.90, step=0.01,
         key="nguong",
         help="Đoạn thắng có điểm dưới ngưỡng này thì hệ thống từ chối trả lời thay vì suy đoán. "
-             "TF-IDF chốt 0.20 (câu thật ≥ 0.446, câu bẫy 0.150); Embedding chốt 0.49 "
-             "(câu thật ≥ 0.575, câu bẫy 0.412) — số liệu từ danh_gia.py.",
+             "Số chốt từ bộ kiểm tra 19 câu của danh_gia.py: TF-IDF 0.30 (bẫy cao nhất 0.243, "
+             "câu thật yếu nhất 0.367); Embedding 0.51 (bẫy cao nhất 0.473, câu thật yếu nhất 0.547).",
     )
     top_k = st.slider("Số đoạn truy xuất (top-k)", min_value=1, max_value=5, value=3)
     dung_llm = st.checkbox(

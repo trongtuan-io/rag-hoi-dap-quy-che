@@ -106,6 +106,23 @@ streamlit run app.py   # rồi tích "Dùng LLM diễn đạt lại câu trả l
 
 Lưu ý đã rút từ bài PhoBot: nếu gọi `gemini-2.5-flash` bị 404 với key mới thì mở ListModels bằng chính key đó và sửa hằng `TEN_MODEL_LLM` theo đúng tên model trả về.
 
+## Buổi 5 — đánh giá bài bản (30/11/2026)
+
+`danh_gia.py` mở rộng bộ kiểm tra lên **19 câu** (mỗi đoạn 2 câu: 1 thẳng + 1 diễn đạt lại, cộng 3 câu bẫy) và đo Top-1, Recall@3, MRR, tỉ lệ từ chối đúng, độ chính xác toàn trình; phần LLM kiểm thêm dẫn nguồn đúng đoạn + có mặt số liệu chính (chạy bằng LLM giả khi chưa có key, tự chuyển Gemini thật khi có `GEMINI_API_KEY`).
+
+Phát hiện quan trọng nhất: **ngưỡng chốt trên bộ 7 câu đã không đứng vững trên bộ 19 câu.** Hai câu bẫy mới của TF-IDF đạt 0.223 và 0.243 — lọt qua ngưỡng 0.20 cũ và bị trả lời sai; câu bẫy "nghỉ hè" của Embedding đạt 0.473, sát ngưỡng 0.49 cũ. Chốt lại ngưỡng theo khoảng an toàn của bộ 19 câu (TF-IDF **0.30**, Embedding **0.51**), kết quả sau khi chốt lại:
+
+| Chỉ số | TF-IDF (0.30) | Embedding (0.51) |
+|---|---|---|
+| Top-1 | 14/16 | 16/16 |
+| Recall@3 | 15/16 | 16/16 |
+| MRR | 0.91 | 1.00 |
+| Từ chối đúng | 3/3 | 3/3 |
+| Toàn trình | 17/19 | 19/19 |
+| Kiểm tra LLM (nguồn + số liệu) | 17/19 | 19/19 |
+
+Hai câu TF-IDF còn sai đều là câu diễn đạt lại — lỗi nằm ở khâu truy xuất (đoạn đúng hạng 2 hoặc ngoài top-3), không phải lỗi ngưỡng, và cũng không phải lỗi của LLM: model chỉ thấy những đoạn truy xuất đưa cho. Đây là lý do phải đo truy xuất riêng trước khi đánh giá câu trả lời.
+
 ## Giới hạn đã biết (đúng như lộ trình dự báo)
 
 - Bản TF-IDF khớp theo **từ**, không hiểu nghĩa — đã có bản embedding ở buổi 2 để thay thế khi cần hiểu nghĩa (đổi lại: phải tải model ~470 MB và điểm số không dùng chung ngưỡng với TF-IDF).
@@ -114,6 +131,6 @@ Lưu ý đã rút từ bài PhoBot: nếu gọi `gemini-2.5-flash` bị 404 vớ
 
 ## Việc tiếp theo
 
-1. **Đánh giá bài bản hơn (buổi 5):** mở rộng bộ câu kiểm tra, đo precision/recall của truy xuất và độ trung thực của câu trả lời LLM.
-2. Nạp thử tài liệu môn học thật thay cho file quy chế mẫu.
+1. Nạp thử tài liệu môn học thật thay cho file quy chế mẫu (đề cương, slide, quy định thi).
+2. Chạy lại phần kiểm tra LLM bằng Gemini thật khi có key, so với kết quả LLM giả.
 3. Thử thách tự kiểm: thêm 1 đoạn quy chế mới vào `tai_lieu_mau.txt` và 1 câu bẫy mới, chạy lại `danh_gia.py` — hệ thống còn đúng hành vi không?
