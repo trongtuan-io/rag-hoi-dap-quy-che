@@ -1,16 +1,14 @@
 # -*- coding: utf-8 -*-
 """
-MINI-RAG BUỔI 1 — pipeline RAG tối thiểu chạy được (NumPy thuần, không cần cài thêm gì).
+RAG hỏi đáp tài liệu — lõi pipeline (NumPy, không phụ thuộc framework RAG).
 
-Pipeline đúng 3 bước của buổi 1:
   Bước 1 (làm một lần) — LẬP CHỈ MỤC: tài liệu -> cắt đoạn -> mỗi đoạn thành vector -> lưu kho.
   Bước 2 (mỗi câu hỏi) — TRUY XUẤT:  câu hỏi -> vector -> tính cosine -> lấy top-k đoạn gần nhất.
-  Bước 3 (mỗi câu hỏi) — TRẢ LỜI:    trả về đoạn tốt nhất KÈM NGUỒN; điểm thấp hơn ngưỡng -> TỪ CHỐI.
+  Bước 3 (mỗi câu hỏi) — TRẢ LỜI:    đoạn tốt nhất KÈM NGUỒN, hoặc LLM diễn đạt lại từ top-k;
+                                      điểm thấp hơn ngưỡng -> TỪ CHỐI, không gọi LLM.
 
-Hai chỗ đang là "bản giữ chỗ" và sẽ thay ở các tuần sau của đề cương:
-  - Vector hoá đang dùng TF-IDF viết tay  -> thay bằng mô hình embedding thật (buổi 2, tuần 2).
-  - "Trả lời" đang trích nguyên đoạn thắng -> thay bằng LLM sinh câu trả lời có dẫn nguồn (tuần 3).
-Khung code giữ nguyên khi thay hai chỗ đó — đây chính là bộ xương của dự án.
+Hai cách vector hoá (TF-IDF viết tay / embedding) dùng chung một interface
+(nhung / tim_top_k) nên hoán đổi được mà không sửa bước 2 và 3.
 """
 
 import re
@@ -21,8 +19,8 @@ from collections import Counter
 # BƯỚC 1a — NẠP TÀI LIỆU + CẮT ĐOẠN (chunking)
 # ============================================================
 # Cắt theo đoạn văn (ngăn nhau bởi dòng trống). Đoạn văn quá dài thì cắt tiếp
-# theo ký tự với chồng lấn (overlap) — nguyên tắc của buổi 4: ý nằm ở ranh giới
-# hai đoạn không bị đứt. Mỗi đoạn GIỮ KÈM METADATA (tên file + số thứ tự) để dẫn nguồn.
+# theo ký tự với chồng lấn (overlap) để ý nằm ở ranh giới hai đoạn không bị đứt.
+# Mỗi đoạn giữ kèm metadata (tên file + số thứ tự) để dẫn nguồn.
 
 def cat_doan(text, kich_thuoc_toi_da=600, chong_lan=80):
     """Trả về danh sách các đoạn (chuỗi) từ toàn văn."""
@@ -45,7 +43,7 @@ def doc_van_ban(duong_dan):
     """Đọc file tài liệu thành văn bản thô, hỗ trợ .txt / .pdf / .docx.
 
     PDF chỉ lấy được lớp chữ có sẵn trong file — PDF dạng scan (ảnh chụp) thì
-    phải qua OCR, ngoài phạm vi buổi này. Word đọc theo từng đoạn văn.
+    phải qua OCR, hiện chưa hỗ trợ. Word đọc theo từng đoạn văn.
     """
     duoi = duong_dan.rsplit(".", 1)[-1].lower()
     if duoi == "pdf":
@@ -71,7 +69,7 @@ def nap_tai_lieu(duong_dan):
 # ============================================================
 # BƯỚC 1b — BIẾN MỖI ĐOẠN THÀNH VECTOR (TF-IDF viết tay)
 # ============================================================
-# Ý tưởng (buổi 5): từ càng đặc trưng cho một đoạn (xuất hiện nhiều trong đoạn đó,
+# Ý tưởng: từ càng đặc trưng cho một đoạn (xuất hiện nhiều trong đoạn đó,
 # ít trong đoạn khác) thì trọng số càng cao. Đây là "embedding đếm từ có trọng số" —
 # thô hơn embedding học sâu nhưng đủ để thấy toàn bộ cơ chế RAG.
 
@@ -103,7 +101,7 @@ class KhoVectorTFIDF:
         return v
 
     def nhung(self, text):
-        """Nhúng một văn bản BẤT KỲ (đoạn tài liệu hay câu hỏi) — cùng một hàm, cùng một 'hệ toạ độ' (buổi 2)."""
+        """Nhúng một văn bản BẤT KỲ (đoạn tài liệu hay câu hỏi) — cùng một hàm, cùng một 'hệ toạ độ'."""
         return self._vec(tach_tu(text))
 
     @staticmethod
@@ -120,12 +118,11 @@ class KhoVectorTFIDF:
 
 
 # ============================================================
-# BƯỚC 1b (BUỔI 2) — VECTOR HOÁ BẰNG EMBEDDING THẬT
+# BƯỚC 1b — VECTOR HOÁ BẰNG EMBEDDING
 # ============================================================
 # Cùng interface với KhoVectorTFIDF (nhung / tim_top_k) nên bước 2 và 3 không
-# phải sửa gì — đây là lý do buổi 1 giữ khung thật sạch. Khác biệt nằm ở chỗ
-# vector do mô hình học sâu sinh ra: hai câu khác chữ nhưng cùng nghĩa vẫn nằm
-# gần nhau, TF-IDF đếm từ thì không làm được việc này.
+# phải sửa gì. Khác biệt: vector do mô hình học sâu sinh ra — hai câu khác chữ
+# nhưng cùng nghĩa vẫn nằm gần nhau, TF-IDF đếm từ thì không làm được việc này.
 
 # Model này hỗ trợ tiếng Việt, nhẹ đủ chạy bằng CPU, vector 384 chiều.
 TEN_MODEL_EMBEDDING = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
@@ -152,7 +149,7 @@ class KhoVectorEmbedding:
 # BƯỚC 3 — TRẢ LỜI KÈM NGUỒN / TỪ CHỐI
 # ============================================================
 
-class MiniRAG:
+class RAG:
     def __init__(self, duong_dan_tai_lieu, nguong_tu_choi=0.30, dung_embedding=False):
         self.doan = nap_tai_lieu(duong_dan_tai_lieu)
         van_ban = [d["van_ban"] for d in self.doan]
@@ -174,11 +171,11 @@ class MiniRAG:
         return ket_qua
 
     def hoi_llm(self, cau_hoi, k=3, ham_llm=None):
-        """Bản tuần 3 của hoi(): câu trả lời do LLM diễn đạt lại từ top-k đoạn.
+        """Câu trả lời do LLM diễn đạt lại từ top-k đoạn.
 
         Trả về None nếu bị từ chối — và khi đó LLM KHÔNG hề được gọi (xem
         tao_prompt/goi_gemini ở dưới). ham_llm cho phép thay hàm gọi model,
-        bản chạy thật mặc định là goi_gemini.
+        mặc định là goi_gemini.
         """
         ket_qua = self.kho.tim_top_k(cau_hoi, k=k)
         _, diem_tot_nhat = ket_qua[0]
@@ -190,10 +187,10 @@ class MiniRAG:
 
 
 # ============================================================
-# BƯỚC 3 (TUẦN 3) — LLM SINH CÂU TRẢ LỜI TỪ CÁC ĐOẠN TRUY XUẤT
+# BƯỚC 3 — LLM SINH CÂU TRẢ LỜI TỪ CÁC ĐOẠN TRUY XUẤT
 # ============================================================
-# Khác buổi 1: câu trả lời được diễn đạt lại bằng lời văn tự nhiên thay vì
-# trích nguyên đoạn thắng. Hai hàng rào chống model "bịa":
+# Câu trả lời được diễn đạt lại bằng lời văn tự nhiên thay vì trích nguyên
+# đoạn thắng. Hai hàng rào chống model "bịa":
 #   1. Dưới ngưỡng thì từ chối TRƯỚC khi gọi LLM (trong hoi_llm) — câu ngoài
 #      tài liệu không bao giờ tới được model.
 #   2. Prompt chỉ cho dùng các đoạn được cấp, cấm kiến thức bên ngoài và bắt
@@ -239,7 +236,7 @@ def goi_gemini(prompt, ten_model=TEN_MODEL_LLM):
 # ============================================================
 
 if __name__ == "__main__":
-    rag = MiniRAG("tai_lieu_mau.txt")
+    rag = RAG("tai_lieu_mau.txt")
     print(f"Số đoạn trong kho: {len(rag.doan)} | Số từ trong từ điển: {len(rag.kho.tu_dien)}")
 
     rag.hoi("Sinh viên được đăng ký tối đa bao nhiêu tín chỉ mỗi học kỳ?")

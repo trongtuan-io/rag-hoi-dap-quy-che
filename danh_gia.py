@@ -1,23 +1,23 @@
 # -*- coding: utf-8 -*-
 """
-ĐÁNH GIÁ (buổi 2 lập, buổi 5 mở rộng) — đo chất lượng truy xuất + độ trung thực.
+Đánh giá chất lượng truy xuất + độ trung thực của câu trả lời.
 
-Bộ kiểm tra 19 câu phủ đủ 8 đoạn của tài liệu mẫu: mỗi đoạn 2 câu (1 câu hỏi
+Bộ eval 19 câu phủ đủ 8 đoạn của tài liệu mẫu: mỗi đoạn 2 câu (1 câu hỏi
 thẳng, 1 câu diễn đạt lại bằng lời khác) và 3 câu bẫy (None = tài liệu không
 có, hệ thống phải từ chối). Mỗi câu thật kèm "từ khoá chính" — số liệu cốt lõi
 mà một câu trả lời trung thực bắt buộc phải nhắc tới.
 
 Các số đo cho phần truy xuất:
   - Top-1: đoạn thắng có đúng đoạn cần tìm không.
-  - Recall@3: đoạn đúng có nằm trong 3 đoạn đầu không (LLM ở tuần 3 được xem
-    cả 3 đoạn này nên lọt top-3 là còn cứu được).
+  - Recall@3: đoạn đúng có nằm trong 3 đoạn đầu không (LLM được xem cả 3
+    đoạn này nên lọt top-3 là còn cứu được).
   - MRR: trung bình của 1/hạng của đoạn đúng — càng gần 1 càng tốt.
   - Từ chối đúng: tỉ lệ câu bẫy bị chặn lại ở ngưỡng.
   - Toàn trình: câu thật phải trúng đoạn + đủ điểm, câu bẫy phải bị từ chối.
 
 Phần LLM kiểm tra thêm: câu trả lời có dẫn nguồn đúng đoạn không và có chứa
 từ khoá chính không. Chưa có GEMINI_API_KEY thì dùng LLM giả (trích đoạn
-thắng + gắn nguồn) để chạy khung kiểm tra; có key thì tự chuyển sang Gemini
+thắng + gắn nguồn) để chạy khung đánh giá; có key thì tự chuyển sang Gemini
 thật.
 
 Chạy:  python3 danh_gia.py
@@ -26,7 +26,7 @@ Chạy:  python3 danh_gia.py
 import os
 import re
 
-from mini_rag import nap_tai_lieu, tao_prompt, goi_gemini, KhoVectorTFIDF, KhoVectorEmbedding
+from rag import nap_tai_lieu, tao_prompt, goi_gemini, KhoVectorTFIDF, KhoVectorEmbedding
 
 BO_KIEM_TRA = [
     # (câu hỏi, đoạn đúng, từ khoá chính) — đoạn đúng None là câu bẫy
@@ -51,12 +51,10 @@ BO_KIEM_TRA = [
     ("Sinh viên được nghỉ hè bao nhiêu ngày?", None, None),
 ]
 
-# Ngưỡng chốt riêng cho từng loại vector. Bản đầu (TF-IDF 0.20, Embedding
-# 0.49) đo trên bộ 7 câu đã KHÔNG đứng vững khi mở rộng lên 19 câu: hai câu
-# bẫy mới của TF-IDF đạt 0.223 và 0.243 (lọt qua 0.20), câu bẫy "nghỉ hè" của
-# Embedding đạt 0.473 (sát 0.49). Chốt lại theo khoảng an toàn của bộ 19 câu:
+# Ngưỡng chốt riêng cho từng loại vector, tune trên bộ eval 19 câu:
 # TF-IDF bẫy cao nhất 0.243, câu thật yếu nhất 0.367 -> 0.30; Embedding bẫy
-# cao nhất 0.473, câu thật yếu nhất 0.547 -> 0.51.
+# cao nhất 0.473, câu thật yếu nhất 0.547 -> 0.51. (Mức 0.20/0.49 tune trên
+# bộ eval nhỏ hơn đã không đứng vững khi mở rộng lên 19 câu.)
 NGUONG = {"TF-IDF": 0.30, "Embedding": 0.51}
 
 
@@ -132,7 +130,7 @@ def kiem_tra_llm(ten, kho, cac_doan, ham_llm, nhan_llm):
 if __name__ == "__main__":
     cac_doan = nap_tai_lieu("tai_lieu_mau.txt")
     van_ban = [d["van_ban"] for d in cac_doan]
-    print(f"Kho: {len(cac_doan)} đoạn, bộ kiểm tra {len(BO_KIEM_TRA)} câu")
+    print(f"Kho: {len(cac_doan)} đoạn, bộ eval {len(BO_KIEM_TRA)} câu")
 
     cac_kho = {
         "TF-IDF": KhoVectorTFIDF(van_ban),

@@ -1,15 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-APP STREAMLIT cho Mini-RAG buổi 1 — giao diện web cho pipeline trong mini_rag.py.
+Giao diện web (Streamlit) cho pipeline RAG trong rag.py.
 
 Chạy:  streamlit run app.py
 
-App KHÔNG viết lại thuật toán: nó import thẳng `cat_doan` (cắt đoạn) và
-`KhoVectorTFIDF` (vector hoá + cosine top-k) từ mini_rag.py, chỉ thay phần
-hiển thị print() của bản console bằng giao diện web:
-  - Chọn nguồn tài liệu: file mẫu / tải file .txt lên / dán văn bản.
-  - Chỉnh ngưỡng từ chối + top-k ngay trên giao diện (để thí nghiệm bài học
-    "ngưỡng không đoán mò" của buổi 1 bằng mắt thường).
+App không viết lại thuật toán: import thẳng `cat_doan` và các kho vector từ
+rag.py, chỉ thay phần print() của bản console bằng giao diện web:
+  - Chọn nguồn tài liệu: file mẫu / tải file lên (.txt/.pdf/.docx) / dán văn bản.
+  - Chỉnh ngưỡng từ chối + top-k ngay trên giao diện để thử nghiệm.
   - Trả lời kèm nguồn (số đoạn + điểm cosine), điểm dưới ngưỡng -> từ chối.
 """
 
@@ -19,7 +17,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from mini_rag import (
+from rag import (
     cat_doan,
     doc_van_ban,
     tao_prompt,
@@ -65,11 +63,11 @@ def tra_loi(cau_hoi: str, cac_doan, kho, top_k: int, nguong: float):
 # GIAO DIỆN
 # ============================================================
 
-st.set_page_config(page_title="Mini-RAG — Hỏi đáp quy chế", page_icon="📚", layout="wide")
-st.title("📚 Mini-RAG — Trợ lý hỏi đáp quy chế")
+st.set_page_config(page_title="Hỏi đáp tài liệu bằng RAG", page_icon="📚", layout="wide")
+st.title("📚 Trợ lý hỏi đáp tài liệu")
 st.caption(
-    "Pipeline buổi 1: cắt đoạn → TF-IDF → cosine top-k → trả lời kèm nguồn / từ chối khi dưới ngưỡng. "
-    "Thuật toán nằm trong `mini_rag.py`, app này chỉ là lớp giao diện."
+    "Pipeline: cắt đoạn → vector hoá (TF-IDF/Embedding) → cosine top-k → trả lời kèm nguồn / từ chối khi dưới ngưỡng. "
+    "Thuật toán nằm trong `rag.py`, app này chỉ là lớp giao diện."
 )
 
 # ---------- Thanh bên: nguồn tài liệu + thông số ----------
@@ -103,7 +101,7 @@ with st.sidebar:
     cach = st.radio(
         "Cách vector hoá",
         ["tfidf", "embedding"],
-        format_func=lambda c: "TF-IDF (buổi 1)" if c == "tfidf" else "Embedding (buổi 2)",
+        format_func=lambda c: "TF-IDF" if c == "tfidf" else "Embedding",
         help="Hai cách dùng chung khung truy xuất, chỉ khác cách biến văn bản thành vector. "
              "Đổi cách thì ngưỡng mặc định cũng đổi theo — phân bố điểm của hai loại vector khác hẳn nhau.",
     )
@@ -116,7 +114,7 @@ with st.sidebar:
         min_value=0.05, max_value=0.90, step=0.01,
         key="nguong",
         help="Đoạn thắng có điểm dưới ngưỡng này thì hệ thống từ chối trả lời thay vì suy đoán. "
-             "Số chốt từ bộ kiểm tra 19 câu của danh_gia.py: TF-IDF 0.30 (bẫy cao nhất 0.243, "
+             "Số chốt từ bộ đánh giá 19 câu trong danh_gia.py: TF-IDF 0.30 (bẫy cao nhất 0.243, "
              "câu thật yếu nhất 0.367); Embedding 0.51 (bẫy cao nhất 0.473, câu thật yếu nhất 0.547).",
     )
     top_k = st.slider("Số đoạn truy xuất (top-k)", min_value=1, max_value=5, value=3)
@@ -124,7 +122,7 @@ with st.sidebar:
         "Dùng LLM diễn đạt lại câu trả lời (Gemini)",
         value=False,
         help="Bật: câu trả lời được model viết lại từ các đoạn truy xuất được, kèm nguồn [Đoạn N]. "
-             "Câu dưới ngưỡng vẫn bị từ chối trước, không gọi model. Tắt: trích nguyên đoạn thắng như buổi 1.",
+             "Câu dưới ngưỡng vẫn bị từ chối trước, không gọi model. Tắt: trích nguyên đoạn thắng.",
     )
     key_nhap = ""
     if dung_llm:
