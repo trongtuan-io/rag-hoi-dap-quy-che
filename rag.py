@@ -11,6 +11,8 @@ Hai cách vector hoá (TF-IDF viết tay / embedding) dùng chung một interfac
 (nhung / tim_top_k) nên hoán đổi được mà không sửa bước 2 và 3.
 """
 
+import json
+import os
 import re
 import numpy as np
 from collections import Counter
@@ -145,16 +147,77 @@ class KhoVectorEmbedding:
         return [(int(i), float(diem[i])) for i in thu_tu[:k]]
 
 
+class KhoVectorFAISS:
+    """Giống KhoVectorEmbedding nhưng vector nằm trong index FAISS, lưu được xuống đĩa.
+
+    IndexFlatIP tính tích vô hướng; vector đã chuẩn hoá độ dài 1 nên tích vô
+    hướng bằng đúng cosine — điểm số dùng chung ngưỡng với bản embedding thường.
+    """
+
+    def __init__(self, cac_doan_van_ban, ten_model=TEN_MODEL_EMBEDDING):
+        from sentence_transformers import SentenceTransformer
+        import faiss
+        self.model = SentenceTransformer(ten_model)
+        self.V = self.model.encode(cac_doan_van_ban, normalize_embeddings=True).astype("float32")
+        self.index = faiss.IndexFlatIP(self.V.shape[1])
+        self.index.add(self.V)
+
+    def nhung(self, text):
+        return self.model.encode([text], normalize_embeddings=True)[0].astype("float32")
+
+    def tim_top_k(self, cau_hoi, k=3):
+        diem, idx = self.index.search(self.nhung(cau_hoi).reshape(1, -1), k)
+        return [(int(i), float(d)) for d, i in zip(diem[0], idx[0]) if i != -1]
+
+    def luu_index(self, duong_dan):
+        import faiss
+        faiss.write_index(self.index, duong_dan)
+
+    @classmethod
+    def tai_index(cls, duong_dan, ten_model=TEN_MODEL_EMBEDDING):
+        from sentence_transformers import SentenceTransformer
+        import faiss
+        kho = cls.__new__(cls)
+        kho.model = SentenceTransformer(ten_model)
+        kho.index = faiss.read_index(duong_dan)
+        kho.V = kho.index.reconstruct_n(0, kho.index.ntotal)
+        return kho
+
+
 # ============================================================
 # BƯỚC 3 — TRẢ LỜI KÈM NGUỒN / TỪ CHỐI
 # ============================================================
 
 class RAG:
-    def __init__(self, duong_dan_tai_lieu, nguong_tu_choi=0.30, dung_embedding=False):
+    def __init__(self, duong_dan_tai_lieu, nguong_tu_choi=0.30, dung_embedding=False, dung_faiss=False):
         self.doan = nap_tai_lieu(duong_dan_tai_lieu)
         van_ban = [d["van_ban"] for d in self.doan]
-        self.kho = KhoVectorEmbedding(van_ban) if dung_embedding else KhoVectorTFIDF(van_ban)
+        if dung_faiss:
+            self.kho = KhoVectorFAISS(van_ban)
+        elif dung_embedding:
+            self.kho = KhoVectorEmbedding(van_ban)
+        else:
+            self.kho = KhoVectorTFIDF(van_ban)
         self.nguong = nguong_tu_choi
+
+    def luu_index(self, thu_muc):
+        """Lưu index FAISS + metadata các đoạn xuống đĩa để lần sau nạp lại."""
+        if not isinstance(self.kho, KhoVectorFAISS):
+            raise RuntimeError("Chỉ kho FAISS mới lưu index được — tạo RAG với dung_faiss=True.")
+        os.makedirs(thu_muc, exist_ok=True)
+        self.kho.luu_index(os.path.join(thu_muc, "index.faiss"))
+        with open(os.path.join(thu_muc, "doan.json"), "w", encoding="utf-8") as f:
+            json.dump(self.doan, f, ensure_ascii=False)
+
+    @classmethod
+    def tai_index(cls, thu_muc, nguong_tu_choi=0.51):
+        """Nạp lại RAG từ thư mục index đã lưu bằng luu_index — không lập chỉ mục lại."""
+        rag = cls.__new__(cls)
+        with open(os.path.join(thu_muc, "doan.json"), encoding="utf-8") as f:
+            rag.doan = json.load(f)
+        rag.kho = KhoVectorFAISS.tai_index(os.path.join(thu_muc, "index.faiss"))
+        rag.nguong = nguong_tu_choi
+        return rag
 
     def hoi(self, cau_hoi, k=3):
         ket_qua = self.kho.tim_top_k(cau_hoi, k=k)

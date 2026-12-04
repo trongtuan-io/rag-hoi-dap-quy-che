@@ -26,7 +26,7 @@ Chạy:  python3 danh_gia.py
 import os
 import re
 
-from rag import nap_tai_lieu, tao_prompt, goi_gemini, KhoVectorTFIDF, KhoVectorEmbedding
+from rag import nap_tai_lieu, tao_prompt, goi_gemini, KhoVectorTFIDF, KhoVectorEmbedding, KhoVectorFAISS
 
 BO_KIEM_TRA = [
     # (câu hỏi, đoạn đúng, từ khoá chính) — đoạn đúng None là câu bẫy
@@ -55,7 +55,7 @@ BO_KIEM_TRA = [
 # TF-IDF bẫy cao nhất 0.243, câu thật yếu nhất 0.367 -> 0.30; Embedding bẫy
 # cao nhất 0.473, câu thật yếu nhất 0.547 -> 0.51. (Mức 0.20/0.49 tune trên
 # bộ eval nhỏ hơn đã không đứng vững khi mở rộng lên 19 câu.)
-NGUONG = {"TF-IDF": 0.30, "Embedding": 0.51}
+NGUONG = {"TF-IDF": 0.30, "Embedding": 0.51, "FAISS": 0.51}
 
 
 def chay_mot_kho(ten, kho, cac_doan):
@@ -135,6 +135,7 @@ if __name__ == "__main__":
     cac_kho = {
         "TF-IDF": KhoVectorTFIDF(van_ban),
         "Embedding": KhoVectorEmbedding(van_ban),
+        "FAISS": KhoVectorFAISS(van_ban),
     }
     for ten, kho in cac_kho.items():
         chay_mot_kho(ten, kho, cac_doan)

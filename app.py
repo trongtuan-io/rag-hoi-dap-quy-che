@@ -24,6 +24,7 @@ from rag import (
     goi_gemini,
     KhoVectorTFIDF,
     KhoVectorEmbedding,
+    KhoVectorFAISS,
 )
 
 THU_MUC = Path(__file__).parent
@@ -42,11 +43,35 @@ CAU_HOI_MAU = [
 # để mỗi lần gõ câu hỏi app không phải xây lại kho vector.
 # ============================================================
 
+THU_MUC_INDEX = THU_MUC / "chi_muc_faiss"
+
+
+def _kho_faiss(van_ban: str, cac_doan, kich_thuoc_doan: int, chong_lan: int):
+    """Có index đã lưu khớp nội dung thì nạp lại, chưa có thì xây mới rồi lưu xuống đĩa."""
+    import hashlib
+    import json
+
+    khoa = hashlib.sha256(f"{van_ban}|{kich_thuoc_doan}|{chong_lan}".encode()).hexdigest()
+    file_index = THU_MUC_INDEX / "index.faiss"
+    file_meta = THU_MUC_INDEX / "meta.json"
+    if file_index.exists() and file_meta.exists():
+        meta = json.loads(file_meta.read_text(encoding="utf-8"))
+        if meta.get("khoa") == khoa and meta.get("so_doan") == len(cac_doan):
+            return KhoVectorFAISS.tai_index(str(file_index))
+    kho = KhoVectorFAISS(cac_doan)
+    THU_MUC_INDEX.mkdir(exist_ok=True)
+    kho.luu_index(str(file_index))
+    file_meta.write_text(json.dumps({"khoa": khoa, "so_doan": len(cac_doan)}), encoding="utf-8")
+    return kho
+
+
 @st.cache_resource(show_spinner="Đang cắt đoạn và xây kho vector...")
 def lap_chi_muc(van_ban: str, kich_thuoc_doan: int, chong_lan: int, cach: str):
     cac_doan = cat_doan(van_ban, kich_thuoc_toi_da=kich_thuoc_doan, chong_lan=chong_lan)
     if cach == "embedding":
         kho = KhoVectorEmbedding(cac_doan)
+    elif cach == "faiss":
+        kho = _kho_faiss(van_ban, cac_doan, kich_thuoc_doan, chong_lan)
     else:
         kho = KhoVectorTFIDF(cac_doan)
     return cac_doan, kho
@@ -100,8 +125,8 @@ with st.sidebar:
     st.header("Thông số")
     cach = st.radio(
         "Cách vector hoá",
-        ["tfidf", "embedding"],
-        format_func=lambda c: "TF-IDF" if c == "tfidf" else "Embedding",
+        ["tfidf", "embedding", "faiss"],
+        format_func=lambda c: {"tfidf": "TF-IDF", "embedding": "Embedding", "faiss": "FAISS (embedding, lưu đĩa)"}[c],
         help="Hai cách dùng chung khung truy xuất, chỉ khác cách biến văn bản thành vector. "
              "Đổi cách thì ngưỡng mặc định cũng đổi theo — phân bố điểm của hai loại vector khác hẳn nhau.",
     )
@@ -143,8 +168,8 @@ try:
     cac_doan, kho = lap_chi_muc(van_ban, kich_thuoc_doan, chong_lan, cach)
 except ImportError:
     st.error(
-        "Cách Embedding cần gói `sentence-transformers` (kèm model tải về ở lần chạy đầu). "
-        "Cài bằng: `pip install sentence-transformers` — hoặc chọn lại TF-IDF để dùng ngay."
+        "Cách Embedding/FAISS cần thêm gói (kèm model tải về ở lần chạy đầu). "
+        "Cài bằng: `pip install -r requirements.txt` — hoặc chọn lại TF-IDF để dùng ngay."
     )
     st.stop()
 
